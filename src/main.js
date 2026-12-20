@@ -253,7 +253,7 @@ document.querySelector('#app').innerHTML = `
 
           <form id="authForm" class="auth-form">
             <input type="email" id="authEmail" placeholder="Email address" required>
-            <input type="password" id="authPassword" placeholder="Password (min. 6 characters)" minlength="6" required>
+            <input type="password" id="authPassword" placeholder="Password (min. 8 characters)" minlength="8" required>
             <button type="submit" id="authSubmitBtn" class="primary-btn">Log In</button>
           </form>
 
