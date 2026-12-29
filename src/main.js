@@ -156,7 +156,7 @@ document.querySelector('#app').innerHTML = `
                     </svg>
                   </span>
                   <strong>Choose Photo</strong>
-                  <small id="photoFileName">JPG, PNG, or WebP</small>
+                  <small id="photoFileName">JPG or PNG</small>
                 </label>
                 <input type="file" id="photoInput" class="sr-only"
                   accept="image/jpeg,image/png,image/webp">
