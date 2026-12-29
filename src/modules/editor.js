@@ -1,8 +1,13 @@
 import { STICKER_FILES, COLOR_PALETTES } from '../constants/editorData.js'
 import { applyColorPalette, createExportCanvas } from '../utils/imageHelper.js'
 
+const MAX_CANVAS_DISPLAY_HEIGHT = 420
+
 export function initEditor() {
   const photoInput = document.querySelector('#photoInput')
+  const photoFileName = document.querySelector('#photoFileName')
+  const uploadDropzone = document.querySelector('#uploadDropzone')
+
   const originalCanvas = document.querySelector('#originalCanvas')
   const originalCtx = originalCanvas.getContext('2d')
 
@@ -30,11 +35,19 @@ export function initEditor() {
   const bgColor = document.querySelector('#bgColor')
   const textInput = document.querySelector('#textInput')
   const textColor = document.querySelector('#textColor')
+  const textColorHex = document.querySelector('#textColorHex')
   const textSize = document.querySelector('#textSize')
+  const textSizeValue = document.querySelector('#textSizeValue')
   const textPosition = document.querySelector('#textPosition')
   const stickerGallery = document.querySelector('#stickerGallery')
   const stickerSize = document.querySelector('#stickerSize')
+  const stickerSizeValue = document.querySelector('#stickerSizeValue')
   const removeSticker = document.querySelector('#removeSticker')
+
+  const studioTabs = document.querySelectorAll('.studio-tab')
+  const toolPanels = document.querySelectorAll('.tool-panel')
+  const presetCards = document.querySelectorAll('.preset-card')
+  const bgSwatches = document.querySelectorAll('.bg-swatch')
 
   let placedStickers = []
   let activeStickerIndex = -1
@@ -42,6 +55,59 @@ export function initEditor() {
   let isDraggingComparison = false
   let originalImage = null
   let selectedRatio = 1
+
+  // ===== SIDEBAR CATEGORY TABS =====
+  function switchTab(tabName) {
+    studioTabs.forEach((tab) => {
+      const isActive = tab.dataset.tab === tabName
+      tab.classList.toggle('active', isActive)
+      tab.setAttribute('aria-selected', String(isActive))
+    })
+
+    toolPanels.forEach((panel) => {
+      panel.hidden = panel.dataset.panel !== tabName
+    })
+
+    // Slider before-after hanya aktif di tab Photo & Crop
+    const isCropTab = tabName === 'crop' || tabName === 'pixel'
+    comparisonWrap.classList.toggle('compare-off', !isCropTab)
+    compareSlider.disabled = !isCropTab
+    if (!isCropTab) {
+      isDraggingComparison = false
+    }
+  }
+  studioTabs.forEach((tab) => {
+    tab.addEventListener('click', () => switchTab(tab.dataset.tab))
+  })
+
+  // ===== SYNC VISUAL PRESET CARDS & BG SWATCHES =====
+  function syncPresetCards() {
+    presetCards.forEach((card) => {
+      card.classList.toggle('active', card.dataset.preset === colorPreset.value)
+    })
+  }
+
+  function syncBgSwatches() {
+    bgSwatches.forEach((swatch) => {
+      swatch.classList.toggle('active', swatch.dataset.bg === bgColor.value)
+    })
+  }
+
+  presetCards.forEach((card) => {
+    card.addEventListener('click', () => {
+      colorPreset.value = card.dataset.preset
+      syncPresetCards()
+      drawPixelArt()
+    })
+  })
+
+  bgSwatches.forEach((swatch) => {
+    swatch.addEventListener('click', () => {
+      bgColor.value = swatch.dataset.bg
+      syncBgSwatches()
+      drawPixelArt()
+    })
+  })
 
   function drawTextOverlay(context, width, height) {
     const text = textInput.value.trim()
@@ -160,6 +226,7 @@ export function initEditor() {
     emptyCanvas.hidden = true
     downloadPng.disabled = false
     canvasStatus.textContent = 'Your pixel art is ready!'
+    canvasStatus.classList.add('ready')
 
     drawStickers(width, height)
   }
@@ -179,6 +246,8 @@ export function initEditor() {
 
     image.onload = () => {
       originalImage = image
+      if (photoFileName) photoFileName.textContent = file.name
+      if (uploadDropzone) uploadDropzone.classList.add('has-file')
       canvas.style.setProperty('--compare-position', '50%')
       comparisonLine.style.left = '50%'
       compareSlider.value = 50
@@ -205,8 +274,8 @@ export function initEditor() {
     const value = Number(cropX.value)
     cropXValue.textContent =
       value === 0 ? 'Center' :
-      value < 0 ? `${Math.abs(value)}% Left` :
-      `${value}% Right`
+      value < 0 ? `${Math.abs(value)}% L` :
+      `${value}% R`
     drawPixelArt()
   })
 
@@ -215,13 +284,20 @@ export function initEditor() {
     const value = Number(cropY.value)
     cropYValue.textContent =
       value === 0 ? 'Center' :
-      value < 0 ? `${Math.abs(value)}% Top` :
-      `${value}% Bottom`
+      value < 0 ? `${Math.abs(value)}% T` :
+      `${value}% B`
     drawPixelArt()
   })
 
-  colorPreset.addEventListener('change', drawPixelArt)
-  bgColor.addEventListener('change', drawPixelArt)
+  colorPreset.addEventListener('change', () => {
+    syncPresetCards()
+    drawPixelArt()
+  })
+
+  bgColor.addEventListener('change', () => {
+    syncBgSwatches()
+    drawPixelArt()
+  })
 
   // Crop Ratio
   document.querySelectorAll('.ratio-btn').forEach((button) => {
@@ -230,19 +306,26 @@ export function initEditor() {
       button.classList.add('active')
       selectedRatio = Number(button.dataset.ratio)
       canvasArea.style.setProperty('--canvas-ratio', selectedRatio)
-      canvasArea.style.maxWidth = `${600 * selectedRatio}px`
+      canvasArea.style.maxWidth = `${Math.round(MAX_CANVAS_DISPLAY_HEIGHT * selectedRatio)}px`
       drawPixelArt()
     })
   })
 
   // Text Editor Controls
   textInput.addEventListener('input', drawPixelArt)
-  textColor.addEventListener('input', drawPixelArt)
-  textSize.addEventListener('input', drawPixelArt)
+  textColor.addEventListener('input', () => {
+    if (textColorHex) textColorHex.textContent = textColor.value.toLowerCase()
+    drawPixelArt()
+  })
+  textSize.addEventListener('input', () => {
+    if (textSizeValue) textSizeValue.textContent = `${textSize.value}px`
+    drawPixelArt()
+  })
   textPosition.addEventListener('change', drawPixelArt)
 
   // Sticker Size & Remove
   stickerSize.addEventListener('input', () => {
+    if (stickerSizeValue) stickerSizeValue.textContent = `${stickerSize.value}px`
     if (activeStickerIndex === -1) return
     placedStickers[activeStickerIndex].size = Number(stickerSize.value)
     drawPixelArt()
@@ -368,6 +451,9 @@ export function initEditor() {
   document.querySelector('#resetEditor').addEventListener('click', () => {
     originalImage = null
     photoInput.value = ''
+    if (photoFileName) photoFileName.textContent = 'JPG, PNG, or WebP'
+    if (uploadDropzone) uploadDropzone.classList.remove('has-file')
+
     pixelLevel.value = 12
     pixelValue.textContent = '12'
     cropX.value = 0
@@ -376,13 +462,24 @@ export function initEditor() {
     cropYValue.textContent = 'Center'
     colorPreset.value = 'original'
     bgColor.value = 'transparent'
+    syncPresetCards()
+    syncBgSwatches()
+
     textInput.value = ''
     textColor.value = '#364c74'
+    if (textColorHex) textColorHex.textContent = '#364c74'
     textSize.value = 32
+    if (textSizeValue) textSizeValue.textContent = '32px'
     textPosition.value = 'center'
+
     stickerSize.value = 80
+    if (stickerSizeValue) stickerSizeValue.textContent = '80px'
     placedStickers = []
     activeStickerIndex = -1
+    document.querySelectorAll('.sticker-item').forEach((item) => {
+      item.classList.remove('active')
+    })
+
     originalCtx.clearRect(0, 0, originalCanvas.width, originalCanvas.height)
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     stickerCtx.clearRect(0, 0, stickerCanvas.width, stickerCanvas.height)
@@ -398,10 +495,13 @@ export function initEditor() {
     comparisonLine.style.left = '50%'
     downloadPng.disabled = true
     canvasStatus.textContent = 'No photo uploaded'
+    canvasStatus.classList.remove('ready')
     bgStatus.textContent = ''
     removeBgBtn.disabled = false
     canvasArea.style.setProperty('--canvas-ratio', 1)
-    canvasArea.style.maxWidth = '600px'
+    canvasArea.style.maxWidth = `${MAX_CANVAS_DISPLAY_HEIGHT}px`
+
+    switchTab('crop')
   })
 
   // Download PNG
